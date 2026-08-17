@@ -1,0 +1,179 @@
+using System.Text;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
+using Vales.API.Authorization;
+using Vales.API.Middleware;
+using Vales.Application.Interfaces.Repositories;
+using Vales.Application.Interfaces.Security;
+using Vales.Application.Interfaces.Services;
+using Vales.Application.Services;
+using Vales.Infrastructure.Persistence.Context;
+using Vales.Infrastructure.Persistence.Repositories;
+using Vales.Infrastructure.Persistence.Seed;
+using Vales.Infrastructure.Security;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// 1. Database Configuration
+var connectionString = builder.Configuration.GetConnectionString("DefaultConnection");
+builder.Services.AddDbContext<ValesDbContext>(options =>
+{
+    options.UseNpgsql(connectionString, npgsqlOptions =>
+    {
+        npgsqlOptions.MigrationsAssembly(typeof(ValesDbContext).Assembly.FullName);
+    });
+});
+
+// 2. Security & JWT Configuration
+var jwtSecret = builder.Configuration["Jwt:SecretKey"]
+    ?? "ValesSuperSecretKeyForDevelopmentPurposes2026!MustBeAtLeast32BytesLong";
+var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "ValesAPI";
+var jwtAudience = builder.Configuration["Jwt:Audience"] ?? "ValesFrontend";
+
+builder.Services.AddAuthentication(options =>
+{
+    options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;
+    options.DefaultChallengeScheme = JwtBearerDefaults.AuthenticationScheme;
+})
+.AddJwtBearer(options =>
+{
+    options.RequireHttpsMetadata = false;
+    options.SaveToken = true;
+    options.TokenValidationParameters = new TokenValidationParameters
+    {
+        ValidateIssuerSigningKey = true,
+        IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret)),
+        ValidateIssuer = true,
+        ValidIssuer = jwtIssuer,
+        ValidateAudience = true,
+        ValidAudience = jwtAudience,
+        ValidateLifetime = true,
+        ClockSkew = TimeSpan.Zero
+    };
+});
+
+// 3. Policy-Based Authorization
+builder.Services.AddValesAuthorization();
+
+// 4. Dependency Injection - Infrastructure & Security
+builder.Services.AddScoped<IPasswordHasher, PasswordHasher>();
+builder.Services.AddScoped<IJwtTokenGenerator, JwtTokenGenerator>();
+
+// Repositories
+builder.Services.AddScoped<IEmployeeRepository, EmployeeRepository>();
+builder.Services.AddScoped<IUserRepository, UserRepository>();
+builder.Services.AddScoped<IVoucherRepository, VoucherRepository>();
+builder.Services.AddScoped<IClosingRepository, ClosingRepository>();
+
+// Application Services
+builder.Services.AddScoped<IEmployeeService, EmployeeService>();
+builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IVoucherService, VoucherService>();
+builder.Services.AddScoped<IClosingService, ClosingService>();
+builder.Services.AddScoped<IDashboardService, DashboardService>();
+
+// 5. CORS Configuration for Frontend
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AllowFrontend", policy =>
+    {
+        policy.WithOrigins(
+                "http://localhost:5173",
+                "http://localhost:3000",
+                "http://127.0.0.1:5173",
+                "http://127.0.0.1:3000")
+            .AllowAnyHeader()
+            .AllowAnyMethod()
+            .AllowCredentials();
+    });
+});
+
+// 6. Controllers & JSON Options
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.PropertyNameCaseInsensitive = true;
+    });
+
+// 7. Swagger / OpenAPI Configuration with Bearer Authentication
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(c =>
+{
+    c.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Sistema Vales API",
+        Version = "v1",
+        Description = "API REST corporativa para gerenciamento de vales, limites de funcionários e fechamento de folha."
+    });
+
+    var securityScheme = new OpenApiSecurityScheme
+    {
+        Description = "Autenticação JWT usando o cabeçalho Authorization. Exemplo: 'Bearer {seu_token_aqui}'",
+        Name = "Authorization",
+        In = ParameterLocation.Header,
+        Type = SecuritySchemeType.Http,
+        Scheme = "Bearer",
+        BearerFormat = "JWT"
+    };
+
+    c.AddSecurityDefinition("Bearer", securityScheme);
+
+    c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecuritySchemeReference("Bearer"),
+            new List<string>()
+        }
+    });
+});
+
+var app = builder.Build();
+
+// 8. Auto Database Migration & Seeding on Startup
+using (var scope = app.Services.CreateScope())
+{
+    var services = scope.ServiceProvider;
+    try
+    {
+        var context = services.GetRequiredService<ValesDbContext>();
+        var passwordHasher = services.GetRequiredService<IPasswordHasher>();
+
+        if (context.Database.IsRelational())
+        {
+            await context.Database.MigrateAsync();
+        }
+        await DatabaseSeeder.SeedAsync(context, passwordHasher);
+    }
+    catch (Exception ex)
+    {
+        var logger = services.GetRequiredService<ILogger<Program>>();
+        logger.LogError(ex, "Ocorreu um erro durante a execução das migrations ou seed inicial do banco de dados.");
+    }
+}
+
+// 9. Middleware Pipeline
+app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Sistema Vales API v1");
+    });
+}
+
+app.UseCors("AllowFrontend");
+
+app.UseHttpsRedirection();
+
+app.UseAuthentication();
+app.UseAuthorization();
+
+app.MapControllers();
+
+app.Run();
+
+public partial class Program { }

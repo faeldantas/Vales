@@ -1,0 +1,54 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: vales_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: vales
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ValesDatabasePassword2026!
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_vales_data:/var/lib/postgresql/data
+    networks:
+      - vales_network
+
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    container_name: vales_api
+    restart: unless-stopped
+    depends_on:
+      - postgres
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=vales;Username=postgres;Password=ValesDatabasePassword2026!
+      - ASPNETCORE_ENVIRONMENT=Development
+      - Jwt__SecretKey=ValesSuperSecretKeyForDevelopmentPurposes2026!MustBeAtLeast32BytesLong
+      - Jwt__Issuer=ValesAPI
+      - Jwt__Audience=ValesFrontend
+    ports:
+      - "7123:8080"
+    networks:
+      - vales_network
+
+  frontend:
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    container_name: vales_frontend
+    restart: unless-stopped
+    depends_on:
+      - api
+    ports:
+      - "5173:80"
+    networks:
+      - vales_network
+
+volumes:
+  postgres_vales_data:
+
+networks:
+  vales_network:
+    driver: bridge

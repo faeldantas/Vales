@@ -1,0 +1,26 @@
+# Build stage
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+# Copy csproj files and restore
+COPY ["Vales.slnx", "./"]
+COPY ["Vales.Domain/Vales.Domain.csproj", "Vales.Domain/"]
+COPY ["Vales.Application/Vales.Application.csproj", "Vales.Application/"]
+COPY ["Vales.Infrastructure/Vales.Infrastructure.csproj", "Vales.Infrastructure/"]
+COPY ["Vales.API/Vales.API.csproj", "Vales.API/"]
+COPY ["Vales.Test/Vales.Test.csproj", "Vales.Test/"]
+
+RUN dotnet restore "Vales.API/Vales.API.csproj"
+
+# Copy full source and publish
+COPY . .
+WORKDIR "/src/Vales.API"
+RUN dotnet publish "Vales.API.csproj" -c Release -o /app/publish /p:UseAppHost=false
+
+# Runtime stage
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+COPY --from=build /app/publish .
+ENV ASPNETCORE_URLS=http://+:8080
+EXPOSE 8080
+ENTRYPOINT ["dotnet", "Vales.API.dll"]

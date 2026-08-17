@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="Vales.API/Vales.API.csproj" />
+  <Project Path="Vales.Application/Vales.Application.csproj" />
+  <Project Path="Vales.Domain/Vales.Domain.csproj" />
+  <Project Path="Vales.Infrastructure/Vales.Infrastructure.csproj" />
+  <Project Path="Vales.Test/Vales.Test.csproj" />
+</Solution>
