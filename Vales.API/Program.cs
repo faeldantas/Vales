@@ -77,7 +77,7 @@ builder.Services.AddScoped<IVoucherService, VoucherService>();
 builder.Services.AddScoped<IClosingService, ClosingService>();
 builder.Services.AddScoped<IDashboardService, DashboardService>();
 
-// 5. CORS Configuration for Frontend
+// 5. CORS Configuration for Frontend (local dev + Docker)
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowFrontend", policy =>
@@ -85,6 +85,7 @@ builder.Services.AddCors(options =>
         policy.WithOrigins(
                 "http://localhost:5173",
                 "http://localhost:3000",
+                "http://localhost:7123",
                 "http://127.0.0.1:5173",
                 "http://127.0.0.1:3000")
             .AllowAnyHeader()
@@ -92,6 +93,9 @@ builder.Services.AddCors(options =>
             .AllowCredentials();
     });
 });
+
+// Health Check for Docker healthcheck probe
+builder.Services.AddHealthChecks();
 
 // 6. Controllers & JSON Options
 builder.Services.AddControllers()
@@ -159,14 +163,12 @@ using (var scope = app.Services.CreateScope())
 // 9. Middleware Pipeline
 app.UseMiddleware<GlobalExceptionHandlingMiddleware>();
 
-if (app.Environment.IsDevelopment())
+// Swagger disponível em todos os ambientes (protegido por autenticação na produção real)
+app.UseSwagger();
+app.UseSwaggerUI(c =>
 {
-    app.UseSwagger();
-    app.UseSwaggerUI(c =>
-    {
-        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Sistema Vales API v1");
-    });
-}
+    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Sistema Vales API v1");
+});
 
 app.UseCors("AllowFrontend");
 
@@ -177,6 +179,9 @@ if (!app.Environment.IsDevelopment())
 
 app.UseAuthentication();
 app.UseAuthorization();
+
+// Endpoint de health check para Docker e load balancers
+app.MapHealthChecks("/health").AllowAnonymous();
 
 app.MapControllers();
 

@@ -1,4 +1,7 @@
 services:
+  # ─────────────────────────────────────────
+  # Banco de Dados PostgreSQL 17
+  # ─────────────────────────────────────────
   postgres:
     image: postgres:17-alpine
     container_name: vales_postgres
@@ -13,7 +16,16 @@ services:
       - postgres_vales_data:/var/lib/postgresql/data
     networks:
       - vales_network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d vales"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
+  # ─────────────────────────────────────────
+  # Backend .NET 10 API
+  # ─────────────────────────────────────────
   api:
     build:
       context: .
@@ -21,26 +33,42 @@ services:
     container_name: vales_api
     restart: unless-stopped
     depends_on:
-      - postgres
+      postgres:
+        condition: service_healthy
     environment:
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:8080
       - ConnectionStrings__DefaultConnection=Host=postgres;Port=5432;Database=vales;Username=postgres;Password=ValesDatabasePassword2026!
-      - ASPNETCORE_ENVIRONMENT=Development
-      - Jwt__SecretKey=ValesSuperSecretKeyForDevelopmentPurposes2026!MustBeAtLeast32BytesLong
+      - Jwt__SecretKey=ValesSuperSecretKeyForProductionPurposes2026!MustBeAtLeast32BytesLong
       - Jwt__Issuer=ValesAPI
       - Jwt__Audience=ValesFrontend
+      - Jwt__ExpirationHours=8
     ports:
       - "7123:8080"
     networks:
       - vales_network
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
 
+  # ─────────────────────────────────────────
+  # Frontend Nginx (React + Vite build)
+  # ─────────────────────────────────────────
   frontend:
     build:
       context: .
       dockerfile: Dockerfile.frontend
+      args:
+        # Endereço da API acessível pelo navegador do usuário (não pelo container)
+        VITE_API_URL: http://localhost:7123/api
     container_name: vales_frontend
     restart: unless-stopped
     depends_on:
-      - api
+      api:
+        condition: service_healthy
     ports:
       - "5173:80"
     networks:
@@ -48,6 +76,7 @@ services:
 
 volumes:
   postgres_vales_data:
+    name: vales_postgres_data
 
 networks:
   vales_network:
