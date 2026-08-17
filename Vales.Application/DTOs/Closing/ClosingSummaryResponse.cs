@@ -1,14 +1,18 @@
 namespace Vales.Application.DTOs.Closing;
 
-public class ClosingSummaryResponse
-{
-    public Guid Id { get; set; }
-    public int Year { get; set; }
-    public int Month { get; set; }
-    public DateTime ClosingDate { get; set; }
-    public Guid ClosedByUserId { get; set; }
-    public string ClosedByUserName { get; set; } = string.Empty;
-    public decimal TotalAmountDeducted { get; set; }
-    public int TotalEmployeesCount { get; set; }
-    public string? Notes { get; set; }
-}
+public record ClosingSummaryResponse(
+    Guid Id,
+    int Year,
+    int Month,
+    DateTime ClosingDate,
+    Guid ClosedByUserId,
+    string ClosedByUserName,
+    decimal TotalBaseSalary,
+    decimal TotalAdvanceAmount,
+    decimal TotalAmountDeducted,
+    decimal TotalFinalPaymentAmount,
+    decimal TotalNetPayroll,
+    int TotalEmployeesCount,
+    int TotalEmployeesWithDeductionsCount,
+    string? Notes
+);

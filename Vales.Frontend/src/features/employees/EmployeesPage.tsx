@@ -15,7 +15,8 @@ import {
   CheckCircle2,
   Briefcase,
   Phone,
-  User as UserIcon
+  User as UserIcon,
+  DollarSign
 } from 'lucide-react';
 
 export const EmployeesPage: React.FC = () => {
@@ -42,7 +43,8 @@ export const EmployeesPage: React.FC = () => {
   const [formData, setFormData] = useState<CreateEmployeeRequest>({
     name: '',
     position: '',
-    phone: ''
+    phone: '',
+    baseSalary: 1620.00
   });
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -87,7 +89,7 @@ export const EmployeesPage: React.FC = () => {
   };
 
   const handleOpenCreate = () => {
-    setFormData({ name: '', position: '', phone: '' });
+    setFormData({ name: '', position: '', phone: '', baseSalary: 1620.00 });
     setFormError(null);
     setIsCreateOpen(true);
   };
@@ -97,7 +99,8 @@ export const EmployeesPage: React.FC = () => {
     setFormData({
       name: emp.name,
       position: emp.position,
-      phone: emp.phone
+      phone: emp.phone,
+      baseSalary: emp.baseSalary || 1620.00
     });
     setFormError(null);
     setIsEditOpen(true);
@@ -188,7 +191,7 @@ export const EmployeesPage: React.FC = () => {
         <div>
           <h2>Gestão de Funcionários</h2>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-            Controle cadastral, cargos e saldo individual de vales
+            Controle cadastral, salários, adiantamento de quinzena e saldo individual de vales
           </p>
         </div>
         {hasPermission('employee.create') && (
@@ -283,8 +286,10 @@ export const EmployeesPage: React.FC = () => {
                   <th>Nome do Funcionário</th>
                   <th>Cargo</th>
                   <th>Telefone</th>
+                  <th>Salário Base</th>
+                  <th>Quinzena (Dia 20)</th>
                   <th>Status</th>
-                  <th style={{ width: '240px' }}>Consumo no Mês / Limite</th>
+                  <th style={{ width: '220px' }}>Consumo / Limite Vales</th>
                   <th>Saldo Disponível</th>
                   <th style={{ textAlign: 'right' }}>Ações</th>
                 </tr>
@@ -304,6 +309,12 @@ export const EmployeesPage: React.FC = () => {
                       </td>
                       <td style={{ color: 'var(--text-secondary)' }}>
                         {emp.phone}
+                      </td>
+                      <td className="currency" style={{ fontWeight: 600 }}>
+                        {formatCurrency(emp.baseSalary || 1620.00)}
+                      </td>
+                      <td className="currency" style={{ color: 'var(--accent)', fontWeight: 600 }}>
+                        {formatCurrency(emp.fortnightAdvance || 810.00)}
                       </td>
                       <td>
                         {emp.active ? (
@@ -373,7 +384,7 @@ export const EmployeesPage: React.FC = () => {
                 <X size={18} />
               </button>
             </div>
-            <form onSubmit={handleCreateSubmit}>
+            <form className="modal-form" onSubmit={handleCreateSubmit}>
               <div className="modal-body">
                 {formError && (
                   <div className="alert alert-danger">
@@ -431,6 +442,27 @@ export const EmployeesPage: React.FC = () => {
                     <Phone size={16} color="var(--text-subtle)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
                   </div>
                 </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="create-salary">Salário Base Mensal (R$)</label>
+                  <div style={{ position: 'relative' }}>
+                    <input
+                      id="create-salary"
+                      type="number"
+                      step="0.01"
+                      min="0"
+                      className="form-input currency"
+                      placeholder="1620.00"
+                      value={formData.baseSalary ?? 1620.00}
+                      onChange={(e) => setFormData({ ...formData, baseSalary: Number(e.target.value) || 0 })}
+                      style={{ paddingLeft: '34px' }}
+                    />
+                    <DollarSign size={16} color="var(--text-subtle)" style={{ position: 'absolute', left: '10px', top: '50%', transform: 'translateY(-50%)' }} />
+                  </div>
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    Quinzena (Dia 20): <strong>{formatCurrency((formData.baseSalary || 1620) / 2)}</strong>
+                  </span>
+                </div>
               </div>
               <div className="modal-footer">
                 <button type="button" onClick={() => setIsCreateOpen(false)} className="btn btn-outline">
@@ -455,7 +487,7 @@ export const EmployeesPage: React.FC = () => {
                 <X size={18} />
               </button>
             </div>
-            <form onSubmit={handleEditSubmit}>
+            <form className="modal-form" onSubmit={handleEditSubmit}>
               <div className="modal-body">
                 {formError && (
                   <div className="alert alert-danger">
@@ -497,6 +529,22 @@ export const EmployeesPage: React.FC = () => {
                     onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
                     required
                   />
+                </div>
+
+                <div className="form-group">
+                  <label className="form-label" htmlFor="edit-salary">Salário Base Mensal (R$)</label>
+                  <input
+                    id="edit-salary"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    className="form-input currency"
+                    value={formData.baseSalary ?? 1620.00}
+                    onChange={(e) => setFormData({ ...formData, baseSalary: Number(e.target.value) || 0 })}
+                  />
+                  <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                    Quinzena (Dia 20): <strong>{formatCurrency((formData.baseSalary || 1620) / 2)}</strong>
+                  </span>
                 </div>
               </div>
               <div className="modal-footer">

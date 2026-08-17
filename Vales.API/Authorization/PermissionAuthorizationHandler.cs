@@ -10,17 +10,23 @@ public class PermissionAuthorizationHandler : AuthorizationHandler<PermissionReq
         AuthorizationHandlerContext context,
         PermissionRequirement requirement)
     {
-        // Allow full access if user is Administrator role
-        if (context.User.IsInRole(Roles.Administrator))
+        // 1. Superuser: Allow full access if user is in Administrator role
+        if (context.User.IsInRole(Roles.Administrator) ||
+            context.User.HasClaim(ClaimTypes.Role, Roles.Administrator) ||
+            context.User.HasClaim("role", Roles.Administrator) ||
+            context.User.HasClaim("roles", Roles.Administrator))
         {
             context.Succeed(requirement);
             return Task.CompletedTask;
         }
 
-        // Check if user has explicit permission claim
-        var permissions = context.User.FindAll(c => c.Type == "permission" || c.Type == "Permission");
+        // 2. Check if user has the specific permission claim
+        var hasPermission = context.User.Claims.Any(c =>
+            (string.Equals(c.Type, "permission", StringComparison.OrdinalIgnoreCase) ||
+             string.Equals(c.Type, "permissions", StringComparison.OrdinalIgnoreCase)) &&
+            string.Equals(c.Value, requirement.Permission, StringComparison.OrdinalIgnoreCase));
 
-        if (permissions.Any(p => string.Equals(p.Value, requirement.Permission, StringComparison.OrdinalIgnoreCase)))
+        if (hasPermission)
         {
             context.Succeed(requirement);
         }

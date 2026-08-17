@@ -2,6 +2,8 @@
 
 Plataforma corporativa completa para controle e emissão de vales para consumo de funcionários de empresa do ramo alimentício, com limite mensal acumulado de até **R$ 500,00**, fechamento mensal no **dia 5** com reset obrigatório de saldo e histórico auditável, controle de acesso baseado em **Policy-Based Authorization** e autenticação **JWT**.
 
+> 📚 **Documentação Técnica Completa**: Consulte o arquivo [WIKI.md](file:///C:/Users/Admin/source/repos/Vales/WIKI.md) para o guia arquitetural detalhado, diagramas de sequência, modelagem do banco de dados e regras de negócio.
+
 ---
 
 ## 🏗️ Arquitetura do Sistema

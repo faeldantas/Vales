@@ -12,12 +12,6 @@ public class MonthlyClosingItemConfiguration : IEntityTypeConfiguration<MonthlyC
 
         builder.HasKey(i => i.Id);
 
-        builder.Property(i => i.MonthlyClosingId)
-            .IsRequired();
-
-        builder.Property(i => i.EmployeeId)
-            .IsRequired();
-
         builder.Property(i => i.EmployeeName)
             .IsRequired()
             .HasMaxLength(150);
@@ -26,9 +20,29 @@ public class MonthlyClosingItemConfiguration : IEntityTypeConfiguration<MonthlyC
             .IsRequired()
             .HasMaxLength(100);
 
+        builder.Property(i => i.EmployeePhone)
+            .IsRequired()
+            .HasMaxLength(20)
+            .HasDefaultValue(string.Empty);
+
+        builder.Property(i => i.BaseSalary)
+            .IsRequired()
+            .HasPrecision(18, 2)
+            .HasDefaultValue(1620.00m);
+
+        builder.Property(i => i.AdvanceAmount)
+            .IsRequired()
+            .HasPrecision(18, 2)
+            .HasDefaultValue(810.00m);
+
         builder.Property(i => i.TotalAmount)
             .IsRequired()
             .HasPrecision(18, 2);
+
+        builder.Property(i => i.FinalPaymentAmount)
+            .IsRequired()
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m);
 
         builder.Property(i => i.VouchersCount)
             .IsRequired();

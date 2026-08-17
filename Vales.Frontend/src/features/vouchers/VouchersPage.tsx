@@ -349,7 +349,7 @@ export const VouchersPage: React.FC = () => {
               </button>
             </div>
 
-            <form onSubmit={handleCreateSubmit}>
+            <form className="modal-form" onSubmit={handleCreateSubmit}>
               <div className="modal-body">
                 {modalError && (
                   <div className="alert alert-danger">

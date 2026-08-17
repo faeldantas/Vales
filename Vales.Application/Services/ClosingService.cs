@@ -2,6 +2,7 @@ using Vales.Application.DTOs.Closing;
 using Vales.Application.DTOs.Common;
 using Vales.Application.Interfaces.Repositories;
 using Vales.Application.Interfaces.Services;
+using Vales.Domain.Constants;
 using Vales.Domain.Entities;
 using Vales.Domain.Exceptions;
 
@@ -11,111 +12,147 @@ public class ClosingService : IClosingService
 {
     private readonly IClosingRepository _closingRepository;
     private readonly IVoucherRepository _voucherRepository;
+    private readonly IUserRepository _userRepository;
     private readonly IEmployeeRepository _employeeRepository;
 
     public ClosingService(
         IClosingRepository closingRepository,
         IVoucherRepository voucherRepository,
+        IUserRepository userRepository,
         IEmployeeRepository employeeRepository)
     {
         _closingRepository = closingRepository;
         _voucherRepository = voucherRepository;
+        _userRepository = userRepository;
         _employeeRepository = employeeRepository;
     }
 
     public async Task<ClosingPreviewResponse> GetCurrentPreviewAsync(CancellationToken cancellationToken = default)
     {
+        var now = DateTime.UtcNow;
+        var (year, month) = CalculatePeriod(now);
+
+        var employees = await _employeeRepository.GetAllAsync(activeOnly: true, cancellationToken: cancellationToken);
         var openVouchers = await _voucherRepository.GetAllOpenVouchersAsync(cancellationToken);
 
-        var employeeGroups = openVouchers
+        var vouchersByEmployee = openVouchers
             .GroupBy(v => v.EmployeeId)
-            .ToList();
+            .ToDictionary(g => g.Key, g => g.ToList());
 
         var employeePreviews = new List<ClosingEmployeePreviewResponse>();
+        decimal totalBaseSalary = 0m;
+        decimal totalAmountToDeduct = 0m;
+        decimal totalAdvanceAmount = 0m;
+        decimal totalFinalPaymentAmount = 0m;
+        int employeesWithDeductionCount = 0;
 
-        foreach (var group in employeeGroups)
+        foreach (var employee in employees.OrderBy(e => e.Name))
         {
-            var employee = group.First().Employee ?? await _employeeRepository.GetByIdAsync(group.Key, cancellationToken);
-            var totalAmount = group.Sum(v => v.NetTotal);
-            var count = group.Count();
+            var empVouchers = vouchersByEmployee.GetValueOrDefault(employee.Id) ?? new List<Voucher>();
+            var totalSpent = empVouchers.Sum(v => v.NetTotal);
+            var advanceAmount = employee.FortnightAdvance; // 50% pago no dia 20 (ex: 810)
+            var finalPayment = Math.Max(0m, advanceAmount - totalSpent); // Pago no dia 05 subtraindo vales
+            var netSalary = advanceAmount + finalPayment;
 
-            employeePreviews.Add(new ClosingEmployeePreviewResponse
+            totalBaseSalary += employee.BaseSalary;
+            totalAmountToDeduct += totalSpent;
+            totalAdvanceAmount += advanceAmount;
+            totalFinalPaymentAmount += finalPayment;
+
+            if (totalSpent > 0)
             {
-                EmployeeId = group.Key,
-                EmployeeName = employee?.Name ?? "Desconhecido",
-                EmployeePosition = employee?.Position ?? "Desconhecido",
-                TotalAmountToDeduct = totalAmount,
-                VouchersCount = count
-            });
+                employeesWithDeductionCount++;
+            }
+
+            employeePreviews.Add(new ClosingEmployeePreviewResponse(
+                employee.Id,
+                employee.Name,
+                employee.Position,
+                employee.Phone,
+                employee.BaseSalary,
+                advanceAmount,
+                totalSpent,
+                finalPayment,
+                netSalary,
+                empVouchers.Count
+            ));
         }
 
-        var now = DateTime.UtcNow;
+        var totalNetPayroll = totalAdvanceAmount + totalFinalPaymentAmount;
 
-        return new ClosingPreviewResponse
-        {
-            Year = now.Year,
-            Month = now.Month,
-            TotalAmountToDeduct = employeePreviews.Sum(e => e.TotalAmountToDeduct),
-            TotalEmployeesCount = employeePreviews.Count,
-            TotalVouchersCount = openVouchers.Count,
-            Employees = employeePreviews.OrderBy(e => e.EmployeeName).ToList()
-        };
+        return new ClosingPreviewResponse(
+            year,
+            month,
+            totalBaseSalary,
+            totalAdvanceAmount,
+            totalAmountToDeduct,
+            totalFinalPaymentAmount,
+            totalNetPayroll,
+            employees.Count,
+            employeesWithDeductionCount,
+            openVouchers.Count,
+            employeePreviews
+        );
     }
 
-    public async Task<ClosingResponse> ExecuteClosingAsync(ExecuteClosingRequest request, Guid closedByUserId, CancellationToken cancellationToken = default)
+    public async Task<ClosingResponse> ExecuteClosingAsync(
+        ExecuteClosingRequest request,
+        Guid closedByUserId,
+        CancellationToken cancellationToken = default)
     {
-        var openVouchers = await _voucherRepository.GetAllOpenVouchersAsync(cancellationToken);
-        if (openVouchers.Count == 0)
-            throw new BusinessValidationException("Não existem vales em aberto para realizar o fechamento.");
+        var user = await _userRepository.GetByIdAsync(closedByUserId, cancellationToken)
+            ?? throw new EntityNotFoundException("Usuário", closedByUserId);
 
         var alreadyExists = await _closingRepository.ExistsForYearMonthAsync(request.Year, request.Month, cancellationToken);
         if (alreadyExists)
-            throw new BusinessValidationException($"Já existe um fechamento registrado para a competência {request.Month:D2}/{request.Year}.");
+        {
+            throw new BusinessValidationException($"Já existe um fechamento consolidado para a competência {request.Month:D2}/{request.Year}.");
+        }
+
+        var employees = await _employeeRepository.GetAllAsync(activeOnly: true, cancellationToken: cancellationToken);
+        if (employees.Count == 0)
+        {
+            throw new BusinessValidationException("Não existem funcionários ativos para realizar o fechamento da folha.");
+        }
+
+        var openVouchers = await _voucherRepository.GetAllOpenVouchersAsync(cancellationToken);
+        var vouchersByEmployee = openVouchers
+            .GroupBy(v => v.EmployeeId)
+            .ToDictionary(g => g.Key, g => g.ToList());
 
         var closing = new MonthlyClosing(request.Year, request.Month, closedByUserId, request.Notes);
 
-        var employeeGroups = openVouchers.GroupBy(v => v.EmployeeId);
-
-        foreach (var group in employeeGroups)
+        foreach (var employee in employees.OrderBy(e => e.Name))
         {
-            var employee = group.First().Employee ?? await _employeeRepository.GetByIdAsync(group.Key, cancellationToken);
-            var empName = employee?.Name ?? "Desconhecido";
-            var empPosition = employee?.Position ?? "Desconhecido";
-            var totalAmount = group.Sum(v => v.NetTotal);
-            var count = group.Count();
+            var empVouchers = vouchersByEmployee.GetValueOrDefault(employee.Id) ?? new List<Voucher>();
+            var totalSpent = empVouchers.Sum(v => v.NetTotal);
+            var advanceAmount = employee.FortnightAdvance;
 
-            closing.AddItem(group.Key, empName, empPosition, totalAmount, count);
+            closing.AddItem(
+                employee.Id,
+                employee.Name,
+                employee.Position,
+                employee.Phone,
+                employee.BaseSalary,
+                advanceAmount,
+                totalSpent,
+                empVouchers.Count
+            );
         }
 
-        foreach (var voucher in openVouchers)
+        // Close each voucher and link to closing
+        if (openVouchers.Count > 0)
         {
-            voucher.MarkAsClosed(closing.Id);
+            foreach (var voucher in openVouchers)
+            {
+                voucher.MarkAsClosed(closing.Id);
+            }
+            await _voucherRepository.UpdateRangeAsync(openVouchers, cancellationToken);
         }
 
         await _closingRepository.AddAsync(closing, cancellationToken);
-        await _voucherRepository.UpdateRangeAsync(openVouchers, cancellationToken);
 
-        return MapToResponse(closing);
-    }
-
-    public async Task<PagedResult<ClosingSummaryResponse>> GetPagedAsync(int page, int pageSize, CancellationToken cancellationToken = default)
-    {
-        var (items, totalCount) = await _closingRepository.GetPagedAsync(page, pageSize, cancellationToken);
-
-        var list = items.Select(c => new ClosingSummaryResponse
-        {
-            Id = c.Id,
-            Year = c.Year,
-            Month = c.Month,
-            ClosingDate = c.ClosingDate,
-            ClosedByUserId = c.ClosedByUserId,
-            ClosedByUserName = c.ClosedByUser?.FullName ?? c.ClosedByUser?.Username ?? "Sistema",
-            TotalAmountDeducted = c.TotalAmountDeducted,
-            TotalEmployeesCount = c.TotalEmployeesCount,
-            Notes = c.Notes
-        }).ToList();
-
-        return new PagedResult<ClosingSummaryResponse>(list, totalCount, page, pageSize);
+        return MapToResponse(closing, user.FullName);
     }
 
     public async Task<ClosingResponse> GetByIdAsync(Guid id, CancellationToken cancellationToken = default)
@@ -123,31 +160,86 @@ public class ClosingService : IClosingService
         var closing = await _closingRepository.GetByIdWithDetailsAsync(id, cancellationToken)
             ?? throw new EntityNotFoundException("Fechamento Mensal", id);
 
-        return MapToResponse(closing);
+        var user = await _userRepository.GetByIdAsync(closing.ClosedByUserId, cancellationToken);
+        var userName = user?.FullName ?? closing.ClosedByUser?.FullName ?? "Sistema";
+
+        return MapToResponse(closing, userName);
     }
 
-    private static ClosingResponse MapToResponse(MonthlyClosing closing)
+    public async Task<PagedResult<ClosingSummaryResponse>> GetPagedAsync(
+        int page,
+        int pageSize,
+        CancellationToken cancellationToken = default)
     {
-        return new ClosingResponse
+        var (items, totalCount) = await _closingRepository.GetPagedAsync(page, pageSize, cancellationToken);
+
+        var responses = items.Select(c =>
         {
-            Id = closing.Id,
-            Year = closing.Year,
-            Month = closing.Month,
-            ClosingDate = closing.ClosingDate,
-            ClosedByUserId = closing.ClosedByUserId,
-            ClosedByUserName = closing.ClosedByUser?.FullName ?? closing.ClosedByUser?.Username ?? "Sistema",
-            TotalAmountDeducted = closing.TotalAmountDeducted,
-            TotalEmployeesCount = closing.TotalEmployeesCount,
-            Notes = closing.Notes,
-            Items = closing.Items.Select(i => new ClosingItemResponse
-            {
-                Id = i.Id,
-                EmployeeId = i.EmployeeId,
-                EmployeeName = i.EmployeeName,
-                EmployeePosition = i.EmployeePosition,
-                TotalAmount = i.TotalAmount,
-                VouchersCount = i.VouchersCount
-            }).ToList()
-        };
+            var userName = c.ClosedByUser?.FullName ?? "Sistema";
+            return new ClosingSummaryResponse(
+                c.Id,
+                c.Year,
+                c.Month,
+                c.ClosingDate,
+                c.ClosedByUserId,
+                userName,
+                c.TotalBaseSalary,
+                c.TotalAdvanceAmount,
+                c.TotalAmountDeducted,
+                c.TotalFinalPaymentAmount,
+                c.TotalNetPayroll,
+                c.TotalEmployeesCount,
+                c.TotalEmployeesWithDeductionsCount,
+                c.Notes
+            );
+        }).ToList();
+
+        return new PagedResult<ClosingSummaryResponse>(responses, totalCount, page, pageSize);
+    }
+
+    private static (int Year, int Month) CalculatePeriod(DateTime date)
+    {
+        if (date.Day <= DomainConstants.DefaultClosingDay)
+        {
+            var prevMonth = date.AddMonths(-1);
+            return (prevMonth.Year, prevMonth.Month);
+        }
+
+        return (date.Year, date.Month);
+    }
+
+    private static ClosingResponse MapToResponse(MonthlyClosing closing, string closedByUserName)
+    {
+        var items = closing.Items.Select(i => new ClosingItemResponse(
+            i.Id,
+            i.EmployeeId,
+            i.EmployeeName,
+            i.EmployeePosition,
+            i.EmployeePhone,
+            i.BaseSalary,
+            i.AdvanceAmount,
+            i.TotalAmount,
+            i.FinalPaymentAmount,
+            i.TotalNetSalary,
+            i.VouchersCount
+        )).ToList();
+
+        return new ClosingResponse(
+            closing.Id,
+            closing.Year,
+            closing.Month,
+            closing.ClosingDate,
+            closing.ClosedByUserId,
+            closedByUserName,
+            closing.TotalBaseSalary,
+            closing.TotalAdvanceAmount,
+            closing.TotalAmountDeducted,
+            closing.TotalFinalPaymentAmount,
+            closing.TotalNetPayroll,
+            closing.TotalEmployeesCount,
+            closing.TotalEmployeesWithDeductionsCount,
+            closing.Notes,
+            items
+        );
     }
 }

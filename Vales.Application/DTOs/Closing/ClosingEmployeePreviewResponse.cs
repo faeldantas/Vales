@@ -1,10 +1,14 @@
 namespace Vales.Application.DTOs.Closing;
 
-public class ClosingEmployeePreviewResponse
-{
-    public Guid EmployeeId { get; set; }
-    public string EmployeeName { get; set; } = string.Empty;
-    public string EmployeePosition { get; set; } = string.Empty;
-    public decimal TotalAmountToDeduct { get; set; }
-    public int VouchersCount { get; set; }
-}
+public record ClosingEmployeePreviewResponse(
+    Guid EmployeeId,
+    string EmployeeName,
+    string EmployeePosition,
+    string EmployeePhone,
+    decimal BaseSalary,
+    decimal AdvanceAmount, // Pago no dia 20 (50%)
+    decimal TotalAmountToDeduct, // Total de vales consumidos
+    decimal FinalPaymentAmount, // Pago no dia 05 (AdvanceAmount - TotalAmountToDeduct)
+    decimal TotalNetSalary, // Total líquido recebido no mês
+    int VouchersCount
+);

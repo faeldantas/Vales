@@ -24,6 +24,11 @@ public class EmployeeConfiguration : IEntityTypeConfiguration<Employee>
             .IsRequired()
             .HasMaxLength(20);
 
+        builder.Property(employee => employee.BaseSalary)
+            .IsRequired()
+            .HasPrecision(18, 2)
+            .HasDefaultValue(1620.00m);
+
         builder.Property(employee => employee.Active)
             .IsRequired();
 

@@ -24,12 +24,7 @@ public class EmployeeServiceTests
     public async Task Should_Create_Employee_And_Return_Response()
     {
         // Arrange
-        var request = new CreateEmployeeRequest
-        {
-            Name = "João Silva",
-            Position = "Atendente",
-            Phone = "(88) 99999-9999"
-        };
+        var request = new CreateEmployeeRequest("João Silva", "Atendente", "(88) 99999-9999", 1620.00m);
 
         // Act
         var response = await _employeeService.CreateAsync(request);
@@ -38,6 +33,8 @@ public class EmployeeServiceTests
         Assert.NotNull(response);
         Assert.Equal("João Silva", response.Name);
         Assert.Equal("Atendente", response.Position);
+        Assert.Equal(1620.00m, response.BaseSalary);
+        Assert.Equal(810.00m, response.FortnightAdvance);
         Assert.Equal(500.00m, response.AvailableBalance);
         Assert.Equal(0.00m, response.CurrentMonthSpent);
         _employeeRepoMock.Verify(r => r.AddAsync(It.IsAny<Employee>(), It.IsAny<CancellationToken>()), Times.Once);
@@ -47,7 +44,7 @@ public class EmployeeServiceTests
     public async Task Should_Get_Employee_Balance_Correctly()
     {
         // Arrange
-        var employee = new Employee("João", "Atendente", "88999999999");
+        var employee = new Employee("João", "Atendente", "88999999999", 1620.00m);
         _employeeRepoMock.Setup(r => r.GetByIdAsync(employee.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(employee);
 
@@ -62,7 +59,9 @@ public class EmployeeServiceTests
 
         // Assert
         Assert.NotNull(balance);
-        Assert.Equal(500.00m, balance.MaxLimit);
+        Assert.Equal(1620.00m, balance.BaseSalary);
+        Assert.Equal(810.00m, balance.FortnightAdvance);
+        Assert.Equal(500.00m, balance.MaxMonthlyLimit);
         Assert.Equal(180.00m, balance.TotalSpent);
         Assert.Equal(320.00m, balance.AvailableBalance);
     }

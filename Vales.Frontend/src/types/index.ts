@@ -15,17 +15,22 @@ export interface LoginRequest {
   password: string;
 }
 
-export interface LoginResponse {
+export interface AuthResponse {
   token: string;
   expiresAt: string;
   user: User;
 }
+
+export type LoginResponse = AuthResponse;
+export type VoucherSummary = Voucher;
 
 export interface Employee {
   id: string;
   name: string;
   position: string;
   phone: string;
+  baseSalary: number;
+  fortnightAdvance: number; // Dia 20 (50% do salário = 810,00)
   active: boolean;
   currentMonthSpent: number;
   availableBalance: number;
@@ -37,31 +42,40 @@ export interface CreateEmployeeRequest {
   name: string;
   position: string;
   phone: string;
+  baseSalary?: number;
 }
 
 export interface UpdateEmployeeRequest {
   name: string;
   position: string;
   phone: string;
+  baseSalary?: number;
 }
 
 export interface EmployeeBalance {
   employeeId: string;
   employeeName: string;
-  position: string;
-  maxLimit: number;
+  baseSalary: number;
+  fortnightAdvance: number;
+  maxMonthlyLimit: number;
   totalSpent: number;
   availableBalance: number;
-  openVouchersCount: number;
 }
 
 export interface VoucherItem {
-  id?: string;
+  id: string;
   itemName: string;
-  description: string;
+  description?: string;
   value: number;
   discount: number;
   netValue: number;
+}
+
+export interface VoucherItemRequest {
+  itemName: string;
+  description?: string;
+  value: number;
+  discount: number;
 }
 
 export interface Voucher {
@@ -70,7 +84,7 @@ export interface Voucher {
   employeeName: string;
   employeePosition: string;
   issueDate: string;
-  notes?: string | null;
+  notes?: string;
   isClosed: boolean;
   closingId?: string | null;
   totalValue: number;
@@ -79,42 +93,36 @@ export interface Voucher {
   items: VoucherItem[];
 }
 
-export interface VoucherItemRequest {
-  itemName: string;
-  description: string;
-  value: number;
-  discount: number;
-}
-
 export interface CreateVoucherRequest {
   employeeId: string;
   notes?: string;
   items: VoucherItemRequest[];
 }
 
-export interface VoucherSummary {
-  totalVouchers: number;
-  totalGrossAmount: number;
-  totalDiscounts: number;
-  totalNetAmount: number;
-  openVouchersCount: number;
-  openVouchersAmount: number;
-}
-
 export interface ClosingEmployeePreview {
   employeeId: string;
   employeeName: string;
   employeePosition: string;
-  totalAmountToDeduct: number;
+  employeePhone: string;
+  baseSalary: number;
+  advanceAmount: number; // Pago na quinzena (dia 20 - 50%)
+  totalAmountToDeduct: number; // Total consumido em vales
+  finalPaymentAmount: number; // Pago no dia 05 (advanceAmount - totalAmountToDeduct)
+  totalNetSalary: number; // Total líquido recebido no mês (advanceAmount + finalPaymentAmount)
   vouchersCount: number;
 }
 
 export interface ClosingPreview {
   year: number;
   month: number;
-  totalAmountToDeduct: number;
-  totalEmployeesCount: number;
-  totalVouchersCount: number;
+  totalBaseSalary: number; // Total da folha bruta
+  totalAdvanceAmount: number; // Total pago na quinzena (dia 20)
+  totalAmountToDeduct: number; // Total de vales descontados
+  totalFinalPaymentAmount: number; // Total a pagar no dia 05
+  totalNetPayroll: number; // Total líquido geral da folha
+  totalEmployeesCount: number; // Total de funcionários
+  totalEmployeesWithDeductionsCount: number; // Funcionários com desconto
+  totalVouchersCount: number; // Total de vales
   employees: ClosingEmployeePreview[];
 }
 
@@ -123,7 +131,12 @@ export interface ClosingItem {
   employeeId: string;
   employeeName: string;
   employeePosition: string;
+  employeePhone?: string;
+  baseSalary: number;
+  advanceAmount: number;
   totalAmount: number;
+  finalPaymentAmount: number;
+  totalNetSalary?: number;
   vouchersCount: number;
 }
 
@@ -134,9 +147,14 @@ export interface Closing {
   closingDate: string;
   closedByUserId: string;
   closedByUserName: string;
+  totalBaseSalary?: number;
+  totalAdvanceAmount: number;
   totalAmountDeducted: number;
+  totalFinalPaymentAmount: number;
+  totalNetPayroll?: number;
   totalEmployeesCount: number;
-  notes?: string | null;
+  totalEmployeesWithDeductionsCount?: number;
+  notes?: string;
   items?: ClosingItem[];
 }
 
@@ -164,11 +182,15 @@ export interface PagedResult<T> {
   page: number;
   pageSize: number;
   totalPages: number;
+  hasPreviousPage: boolean;
+  hasNextPage: boolean;
 }
 
 export interface ApiError {
-  status: number;
-  title: string;
-  detail: string;
+  type?: string;
+  title?: string;
+  status?: number;
+  detail?: string;
   instance?: string;
+  errors?: Record<string, string[]>;
 }

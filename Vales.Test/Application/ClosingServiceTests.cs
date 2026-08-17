@@ -11,6 +11,7 @@ public class ClosingServiceTests
 {
     private readonly Mock<IClosingRepository> _closingRepoMock;
     private readonly Mock<IVoucherRepository> _voucherRepoMock;
+    private readonly Mock<IUserRepository> _userRepoMock;
     private readonly Mock<IEmployeeRepository> _employeeRepoMock;
     private readonly ClosingService _closingService;
 
@@ -18,47 +19,58 @@ public class ClosingServiceTests
     {
         _closingRepoMock = new Mock<IClosingRepository>();
         _voucherRepoMock = new Mock<IVoucherRepository>();
+        _userRepoMock = new Mock<IUserRepository>();
         _employeeRepoMock = new Mock<IEmployeeRepository>();
-        _closingService = new ClosingService(_closingRepoMock.Object, _voucherRepoMock.Object, _employeeRepoMock.Object);
+        _closingService = new ClosingService(
+            _closingRepoMock.Object,
+            _voucherRepoMock.Object,
+            _userRepoMock.Object,
+            _employeeRepoMock.Object);
     }
 
     [Fact]
-    public async Task Should_Execute_Closing_And_Close_All_Vouchers()
+    public async Task Should_Execute_Closing_And_Consolidate_Full_Payroll_For_All_Employees()
     {
         // Arrange
-        var employee = new Employee("João Silva", "Atendente", "88999999999");
-        var voucher1 = new Voucher(employee.Id);
+        var employee1 = new Employee("João Silva", "Atendente", "88999999999", 1620.00m);
+        var employee2 = new Employee("Maria Santos", "Cozinheira", "88988888888", 1620.00m);
+
+        var voucher1 = new Voucher(employee1.Id);
         voucher1.AddItem("Pastel", "Pastel", 100.00m, 0.00m);
 
-        var voucher2 = new Voucher(employee.Id);
+        var voucher2 = new Voucher(employee1.Id);
         voucher2.AddItem("Almoço", "Almoço", 170.00m, 0.00m);
 
         var openVouchers = new List<Voucher> { voucher1, voucher2 };
 
+        _employeeRepoMock.Setup(r => r.GetAllAsync(true, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Employee> { employee1, employee2 });
+
         _voucherRepoMock.Setup(r => r.GetAllOpenVouchersAsync(It.IsAny<CancellationToken>()))
             .ReturnsAsync(openVouchers);
-
-        _employeeRepoMock.Setup(r => r.GetByIdAsync(employee.Id, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(employee);
 
         _closingRepoMock.Setup(r => r.ExistsForYearMonthAsync(2026, 8, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
-        var request = new ExecuteClosingRequest
-        {
-            Year = 2026,
-            Month = 8,
-            Notes = "Fechamento Mensal Dia 5"
-        };
         var userId = Guid.NewGuid();
+        var user = new User("admin", "admin@vales.local", "Admin Geral", "hash");
+        _userRepoMock.Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
+
+        var request = new ExecuteClosingRequest(2026, 8, "Fechamento Folha Geral");
 
         // Act
         var result = await _closingService.ExecuteClosingAsync(request, userId);
 
         // Assert
         Assert.NotNull(result);
-        Assert.Equal(270.00m, result.TotalAmountDeducted);
-        Assert.Equal(1, result.TotalEmployeesCount);
+        Assert.Equal(3240.00m, result.TotalBaseSalary); // 1620 + 1620
+        Assert.Equal(1620.00m, result.TotalAdvanceAmount); // 810 + 810 (Dia 20)
+        Assert.Equal(270.00m, result.TotalAmountDeducted); // 270 (João) + 0 (Maria)
+        Assert.Equal(1350.00m, result.TotalFinalPaymentAmount); // 540 (João) + 810 (Maria)
+        Assert.Equal(2970.00m, result.TotalNetPayroll); // 1620 + 1350
+        Assert.Equal(2, result.TotalEmployeesCount);
+        Assert.Equal(1, result.TotalEmployeesWithDeductionsCount);
         Assert.True(voucher1.IsClosed);
         Assert.True(voucher2.IsClosed);
 
@@ -67,35 +79,38 @@ public class ClosingServiceTests
     }
 
     [Fact]
-    public async Task Should_Throw_Exception_When_No_Open_Vouchers_Exist_For_Closing()
+    public async Task Should_Throw_Exception_When_No_Active_Employees_Exist_For_Closing()
     {
         // Arrange
-        _voucherRepoMock.Setup(r => r.GetAllOpenVouchersAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Voucher>());
+        var userId = Guid.NewGuid();
+        var user = new User("admin", "admin@vales.local", "Admin Geral", "hash");
+        _userRepoMock.Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
 
-        var request = new ExecuteClosingRequest { Year = 2026, Month = 8 };
+        _employeeRepoMock.Setup(r => r.GetAllAsync(true, null, null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new List<Employee>());
+
+        var request = new ExecuteClosingRequest(2026, 8, null);
 
         // Act & Assert
-        await Assert.ThrowsAsync<BusinessValidationException>(() => _closingService.ExecuteClosingAsync(request, Guid.NewGuid()));
+        await Assert.ThrowsAsync<BusinessValidationException>(() => _closingService.ExecuteClosingAsync(request, userId));
     }
 
     [Fact]
     public async Task Should_Throw_Exception_When_Closing_Already_Exists_For_Competence()
     {
         // Arrange
-        var employee = new Employee("João", "Atendente", "88999999999");
-        var voucher = new Voucher(employee.Id);
-        voucher.AddItem("Item", "Desc", 50m, 0m);
-
-        _voucherRepoMock.Setup(r => r.GetAllOpenVouchersAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new List<Voucher> { voucher });
+        var userId = Guid.NewGuid();
+        var user = new User("admin", "admin@vales.local", "Admin Geral", "hash");
+        _userRepoMock.Setup(r => r.GetByIdAsync(userId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(user);
 
         _closingRepoMock.Setup(r => r.ExistsForYearMonthAsync(2026, 8, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
-        var request = new ExecuteClosingRequest { Year = 2026, Month = 8 };
+        var request = new ExecuteClosingRequest(2026, 8, null);
 
         // Act & Assert
-        await Assert.ThrowsAsync<BusinessValidationException>(() => _closingService.ExecuteClosingAsync(request, Guid.NewGuid()));
+        await Assert.ThrowsAsync<BusinessValidationException>(() => _closingService.ExecuteClosingAsync(request, userId));
     }
 }

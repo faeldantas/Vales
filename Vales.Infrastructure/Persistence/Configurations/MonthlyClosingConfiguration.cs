@@ -24,12 +24,31 @@ public class MonthlyClosingConfiguration : IEntityTypeConfiguration<MonthlyClosi
         builder.Property(c => c.ClosedByUserId)
             .IsRequired();
 
+        builder.Property(c => c.TotalBaseSalary)
+            .IsRequired()
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m);
+
+        builder.Property(c => c.TotalAdvanceAmount)
+            .IsRequired()
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m);
+
         builder.Property(c => c.TotalAmountDeducted)
             .IsRequired()
             .HasPrecision(18, 2);
 
+        builder.Property(c => c.TotalFinalPaymentAmount)
+            .IsRequired()
+            .HasPrecision(18, 2)
+            .HasDefaultValue(0m);
+
         builder.Property(c => c.TotalEmployeesCount)
             .IsRequired();
+
+        builder.Property(c => c.TotalEmployeesWithDeductionsCount)
+            .IsRequired()
+            .HasDefaultValue(0);
 
         builder.Property(c => c.Notes)
             .HasMaxLength(500);
