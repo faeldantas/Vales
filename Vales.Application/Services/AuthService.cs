@@ -1,7 +1,9 @@
+using System.Text.Json;
 using Vales.Application.DTOs.Auth;
 using Vales.Application.Interfaces.Repositories;
 using Vales.Application.Interfaces.Security;
 using Vales.Application.Interfaces.Services;
+using Vales.Domain.Constants;
 using Vales.Domain.Entities;
 using Vales.Domain.Exceptions;
 
@@ -12,29 +14,89 @@ public class AuthService : IAuthService
     private readonly IUserRepository _userRepository;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtTokenGenerator _jwtTokenGenerator;
+    private readonly IAuditService _auditService;
 
     public AuthService(
         IUserRepository userRepository,
         IPasswordHasher passwordHasher,
-        IJwtTokenGenerator jwtTokenGenerator)
+        IJwtTokenGenerator jwtTokenGenerator,
+        IAuditService auditService)
     {
         _userRepository = userRepository;
         _passwordHasher = passwordHasher;
         _jwtTokenGenerator = jwtTokenGenerator;
+        _auditService = auditService;
     }
 
-    public async Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
+    public async Task<LoginResponse> LoginAsync(
+        LoginRequest request,
+        CancellationToken cancellationToken = default,
+        string? ipAddress = null,
+        string? userAgent = null)
     {
         if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrWhiteSpace(request.Password))
-            throw new BusinessValidationException("Usuário e senha são obrigatórios.");
+        {
+            await _auditService.LogAsync(
+                AuditActions.AuthLoginFailed,
+                isSuccess: false,
+                ipAddress: ipAddress,
+                userAgent: userAgent,
+                errorCode: "missing_credentials",
+                errorMessage: "Usuário e/ou senha não fornecidos.",
+                cancellationToken: cancellationToken);
+
+            throw AuthenticationException.MissingCredentials();
+        }
 
         var user = await _userRepository.GetWithRolesAndPermissionsAsync(request.Username, cancellationToken);
-        if (user == null || !user.Active)
-            throw new BusinessValidationException("Credenciais inválidas ou usuário inativo.");
+
+        if (user == null)
+        {
+            await _auditService.LogAsync(
+                AuditActions.AuthLoginFailed,
+                isSuccess: false,
+                userName: request.Username,
+                ipAddress: ipAddress,
+                userAgent: userAgent,
+                errorCode: "user_not_found",
+                errorMessage: $"Tentativa de login com usuário inexistente: '{request.Username}'.",
+                cancellationToken: cancellationToken);
+
+            throw AuthenticationException.UserNotFound();
+        }
+
+        if (!user.Active)
+        {
+            await _auditService.LogAsync(
+                AuditActions.AuthLoginFailed,
+                isSuccess: false,
+                userId: user.Id,
+                userName: user.Username,
+                ipAddress: ipAddress,
+                userAgent: userAgent,
+                errorCode: "account_inactive",
+                errorMessage: $"Tentativa de login em conta inativa: '{user.Username}'.",
+                cancellationToken: cancellationToken);
+
+            throw AuthenticationException.AccountInactive();
+        }
 
         var isValidPassword = _passwordHasher.VerifyPassword(request.Password, user.PasswordHash);
         if (!isValidPassword)
-            throw new BusinessValidationException("Credenciais inválidas ou usuário inativo.");
+        {
+            await _auditService.LogAsync(
+                AuditActions.AuthLoginFailed,
+                isSuccess: false,
+                userId: user.Id,
+                userName: user.Username,
+                ipAddress: ipAddress,
+                userAgent: userAgent,
+                errorCode: "invalid_password",
+                errorMessage: $"Senha incorreta para o usuário '{user.Username}'.",
+                cancellationToken: cancellationToken);
+
+            throw AuthenticationException.InvalidPassword();
+        }
 
         var roles = user.UserRoles
             .Where(ur => ur.Role != null)
@@ -51,6 +113,20 @@ public class AuthService : IAuthService
             .ToList();
 
         var (token, expiresAt) = _jwtTokenGenerator.GenerateToken(user, roles, permissions);
+
+        var details = JsonSerializer.Serialize(new { roles, permissionsCount = permissions.Count });
+
+        await _auditService.LogAsync(
+            AuditActions.AuthLoginSuccess,
+            isSuccess: true,
+            userId: user.Id,
+            userName: user.Username,
+            entityType: "User",
+            entityId: user.Id.ToString(),
+            ipAddress: ipAddress,
+            userAgent: userAgent,
+            details: details,
+            cancellationToken: cancellationToken);
 
         var userResponse = new UserResponse
         {
@@ -106,7 +182,12 @@ public class AuthService : IAuthService
         };
     }
 
-    public async Task<UserResponse> CreateUserAsync(CreateUserRequest request, CancellationToken cancellationToken = default)
+    public async Task<UserResponse> CreateUserAsync(
+        CreateUserRequest request,
+        CancellationToken cancellationToken = default,
+        Guid? createdByUserId = null,
+        string? createdByUserName = null,
+        string? ipAddress = null)
     {
         if (await _userRepository.ExistsUsernameAsync(request.Username, cancellationToken))
             throw new BusinessValidationException($"O nome de usuário '{request.Username}' já está em uso.");
@@ -126,6 +207,19 @@ public class AuthService : IAuthService
         }
 
         await _userRepository.AddAsync(user, cancellationToken);
+
+        var details = JsonSerializer.Serialize(new { username = request.Username, email = request.Email, roles = request.Roles });
+
+        await _auditService.LogAsync(
+            AuditActions.AuthUserCreated,
+            isSuccess: true,
+            userId: createdByUserId,
+            userName: createdByUserName,
+            entityType: "User",
+            entityId: user.Id.ToString(),
+            ipAddress: ipAddress,
+            details: details,
+            cancellationToken: cancellationToken);
 
         return await GetCurrentUserAsync(user.Id, cancellationToken);
     }

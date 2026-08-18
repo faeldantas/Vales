@@ -21,10 +21,17 @@ public class AuthController : ControllerBase
     [HttpPost("login")]
     [AllowAnonymous]
     [ProducesResponseType(typeof(LoginResponse), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
     {
-        var response = await _authService.LoginAsync(request, cancellationToken);
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString()
+            ?? Request.Headers["X-Forwarded-For"].FirstOrDefault()
+            ?? "unknown";
+
+        var userAgent = Request.Headers.UserAgent.ToString();
+
+        var response = await _authService.LoginAsync(request, cancellationToken, ipAddress, userAgent);
         return Ok(response);
     }
 
@@ -52,7 +59,14 @@ public class AuthController : ControllerBase
     [ProducesResponseType(StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> CreateUser([FromBody] CreateUserRequest request, CancellationToken cancellationToken)
     {
-        var response = await _authService.CreateUserAsync(request, cancellationToken);
+        var userIdClaim = User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? User.FindFirst("sub")?.Value;
+        Guid.TryParse(userIdClaim, out var currentUserId);
+        var currentUserName = User.FindFirst("unique_name")?.Value ?? User.Identity?.Name;
+        var ipAddress = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+
+        var response = await _authService.CreateUserAsync(
+            request, cancellationToken, currentUserId, currentUserName, ipAddress);
+
         return CreatedAtAction(nameof(GetCurrentUser), new { }, response);
     }
 

@@ -20,6 +20,7 @@ public class ValesDbContext : DbContext
     public DbSet<VoucherItem> VoucherItems => Set<VoucherItem>();
     public DbSet<MonthlyClosing> MonthlyClosings => Set<MonthlyClosing>();
     public DbSet<MonthlyClosingItem> MonthlyClosingItems => Set<MonthlyClosingItem>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

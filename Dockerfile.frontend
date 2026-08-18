@@ -7,9 +7,9 @@ RUN npm ci --prefer-offline
 
 COPY Vales.Frontend/ ./
 
-# Configura a URL da API para o container Docker em build time
-ARG VITE_API_BASE_URL=http://localhost:7123
-ENV VITE_API_BASE_URL=$VITE_API_BASE_URL
+# VITE_API_URL precisa estar disponível em BUILD TIME para o Vite embuti-la no bundle
+ARG VITE_API_URL=http://localhost:7123/api
+ENV VITE_API_URL=$VITE_API_URL
 
 RUN npm run build
 
@@ -24,16 +24,14 @@ RUN printf 'server {\n\
     root /usr/share/nginx/html;\n\
     index index.html;\n\
 \n\
-    # SPA fallback: qualquer rota não encontrada serve index.html\n\
+    # SPA fallback: qualquer rota nao encontrada serve index.html\n\
     location / {\n\
         try_files $uri $uri/ /index.html;\n\
     }\n\
 \n\
-    # Gzip\n\
     gzip on;\n\
     gzip_types text/plain text/css application/json application/javascript text/xml application/xml;\n\
 \n\
-    # Cache para assets com hash no nome (imutáveis)\n\
     location ~* \\.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2)$ {\n\
         expires 1y;\n\
         add_header Cache-Control "public, immutable";\n\
