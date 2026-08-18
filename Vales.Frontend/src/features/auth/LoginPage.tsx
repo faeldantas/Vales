@@ -118,26 +118,42 @@ export const LoginPage: React.FC = () => {
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
-      background: 'var(--bg-secondary)',
+      background: 'var(--bg-primary)',
       padding: '24px'
     }}>
-      <div style={{ width: '100%', maxWidth: '400px' }}>
+      <div style={{ width: '100%', maxWidth: '420px' }}>
         {/* Logo / Header */}
-        <div style={{ textAlign: 'center', marginBottom: '32px' }}>
+        <div style={{ textAlign: 'center', marginBottom: '24px' }}>
           <div style={{
-            width: '56px', height: '56px',
-            background: 'var(--primary)',
-            borderRadius: '16px',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            width: '180px',
+            height: '95px',
             margin: '0 auto 16px',
-            boxShadow: '0 4px 16px rgba(var(--primary-rgb), 0.35)'
+            borderRadius: '14px',
+            overflow: 'hidden',
+            boxShadow: 'var(--shadow-md)',
+            border: '1px solid var(--border-default)',
+            background: '#ffffff',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center'
           }}>
-            <LogIn size={26} color="white" />
+            <img
+              src="/arriegua_logo.png"
+              alt="Arriégua Pastelaria"
+              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
+            />
           </div>
-          <h1 style={{ fontSize: '1.6rem', marginBottom: '6px' }}>Sistema Vales</h1>
+          <h1 style={{ fontSize: '1.65rem', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em', marginBottom: '4px' }}>
+            Arriégua Pastelaria
+          </h1>
           <p style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>
-            Gestão de vales corporativos
+            Plataforma de Gestão, Vales & Reservas
           </p>
+          <div style={{ display: 'flex', justifyContent: 'center', gap: '12px', marginTop: '8px', fontSize: '0.775rem', color: 'var(--primary)', fontWeight: 600 }}>
+            <span>📞 (88) 99447-9843</span>
+            <span>•</span>
+            <span>📸 @arrieguapastelaria</span>
+          </div>
         </div>
 
         <div className="card" style={{ padding: '28px' }}>

@@ -25,13 +25,22 @@ export const MainLayout: React.FC = () => {
       {/* Sidebar Navigation */}
       <aside className="sidebar">
         <div className="sidebar-header">
-          <div className="logo-badge">
-            <UtensilsCrossed size={20} />
+          <div className="arriegua-logo-container">
+            <img
+              src="/arriegua_logo.png"
+              alt="Arriégua Pastelaria"
+              className="arriegua-sidebar-logo"
+            />
           </div>
           <div className="logo-text">
-            <h1>Sistema Vales</h1>
-            <p>Alimentação & Consumo</p>
+            <h1 className="arriegua-brand-title">Arriégua</h1>
+            <p className="arriegua-brand-sub">Pastelaria & Reservas</p>
           </div>
+        </div>
+
+        <div className="arriegua-sidebar-contact">
+          <span className="arriegua-contact-item">📞 (88) 99447-9843</span>
+          <span className="arriegua-contact-item">📸 @arrieguapastelaria</span>
         </div>
 
         <nav className="nav-links">

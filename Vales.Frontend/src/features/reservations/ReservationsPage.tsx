@@ -10,7 +10,7 @@ import {
 } from '../../types';
 import { getErrorMessage } from '../../services/api';
 import { RestaurantFloorPlan } from './RestaurantFloorPlan';
-import { ReservationCalendarBar } from './ReservationCalendarBar';
+import { InteractiveMonthCalendar } from './InteractiveMonthCalendar';
 import { ReservationList } from './ReservationList';
 import { ReservationModal } from './ReservationModal';
 import {
@@ -260,8 +260,8 @@ export const ReservationsPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Calendar Bar */}
-      <ReservationCalendarBar
+      {/* Interactive Large Month Calendar */}
+      <InteractiveMonthCalendar
         selectedDate={selectedDate}
         onDateChange={setSelectedDate}
         summary={summary}

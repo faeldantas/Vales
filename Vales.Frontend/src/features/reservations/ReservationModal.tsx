@@ -56,7 +56,7 @@ export const ReservationModal: React.FC<ReservationModalProps> = ({
   const [status, setStatus] = useState('Confirmed');
   const [clientError, setClientError] = useState<string | null>(null);
 
-  const quickTimes = ['12:00', '12:30', '13:00', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30'];
+  const quickTimes = ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00'];
 
   const zonesConfig = [
     {
@@ -201,8 +201,19 @@ export const ReservationModal: React.FC<ReservationModalProps> = ({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="modal-form">
-          <div className="modal-body" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <form onSubmit={handleSubmit} className="modal-form" style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden' }}>
+          <div
+            className="modal-body"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: '16px',
+              overflowY: 'auto',
+              minHeight: 0,
+              flex: '1 1 auto',
+              maxHeight: 'calc(85vh - 130px)'
+            }}
+          >
             {(error || clientError) && (
               <div className="alert alert-danger" style={{ margin: 0 }}>
                 <AlertTriangle size={18} />

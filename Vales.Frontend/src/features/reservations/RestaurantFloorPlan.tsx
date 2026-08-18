@@ -40,16 +40,17 @@ export const RestaurantFloorPlan: React.FC<RestaurantFloorPlanProps> = ({
 }) => {
   const [hoveredTable, setHoveredTable] = useState<TableAvailability | null>(null);
 
-  const timeSlots = ['12:00', '13:00', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30'];
+  // Horários Rápidos solicitados: das 18h às 22h intercalando a cada 30 minutos
+  const timeSlots = ['18:00', '18:30', '19:00', '19:30', '20:00', '20:30', '21:00', '21:30', '22:00'];
 
   const getTableColorClass = (table: TableAvailability) => {
     switch (table.status) {
       case 'Seated':
-        return 'table-seated';
+        return 'table-seated table-locked';
       case 'Reserved':
-        return 'table-reserved';
+        return 'table-reserved table-locked';
       case 'Unavailable':
-        return 'table-unavailable';
+        return 'table-unavailable table-locked';
       default:
         return 'table-available';
     }
@@ -60,11 +61,30 @@ export const RestaurantFloorPlan: React.FC<RestaurantFloorPlanProps> = ({
   };
 
   const handleTableClick = (table: TableAvailability) => {
-    if (table.activeReservationId && onOpenReservationDetails) {
-      onOpenReservationDetails(table.activeReservationId);
-    } else {
-      onSelectTable(table);
+    if (table.status !== 'Available') {
+      // Bloqueia nova reserva. Se houver reserva ativa, abre a visualização/edição
+      if (table.activeReservationId && onOpenReservationDetails) {
+        onOpenReservationDetails(table.activeReservationId);
+      }
+      return;
     }
+    // Mesa livre: abre modal de criação pré-selecionando a mesa
+    onSelectTable(table);
+  };
+
+  const handleZoneClick = (zoneName: string) => {
+    const summary = getZoneSummary(zoneName);
+    const isExclusiveZone = zoneName !== 'Salão';
+    const isBooked = isExclusiveZone && (summary?.status === 'Reserved' || summary?.status === 'Seated');
+
+    if (isBooked) {
+      // Zona exclusiva já ocupada: abre a reserva existente
+      if (summary?.exclusiveReservationId && onOpenReservationDetails) {
+        onOpenReservationDetails(summary.exclusiveReservationId);
+      }
+      return;
+    }
+    onSelectZone(zoneName);
   };
 
   const generateWhatsAppLink = (phone?: string | null, name?: string | null, tableName?: string | null) => {
@@ -193,22 +213,22 @@ export const RestaurantFloorPlan: React.FC<RestaurantFloorPlanProps> = ({
         <div className="zone-status-mini-pills">
           <div
             className={`zone-pill ${latFrenteSummary?.status === 'Reserved' || latFrenteSummary?.status === 'Seated' ? 'occupied' : 'free'}`}
-            onClick={() => onSelectZone('L Frente')}
-            title="Clique para reservar a área L Frente"
+            onClick={() => handleZoneClick('L Frente')}
+            title={latFrenteSummary?.status === 'Available' ? 'Clique para reservar a área L Frente' : 'Área já reservada (clique para ver detalhes)'}
           >
             <strong>L Frente:</strong> {latFrenteSummary?.status === 'Available' ? '🟢 Disponível' : `🟡 ${latFrenteSummary?.exclusiveCustomerName || 'Ocupada'}`}
           </div>
           <div
             className={`zone-pill ${latLadoSummary?.status === 'Reserved' || latLadoSummary?.status === 'Seated' ? 'occupied' : 'free'}`}
-            onClick={() => onSelectZone('L Lado')}
-            title="Clique para reservar a área L Lado"
+            onClick={() => handleZoneClick('L Lado')}
+            title={latLadoSummary?.status === 'Available' ? 'Clique para reservar a área L Lado' : 'Área já reservada (clique para ver detalhes)'}
           >
             <strong>L Lado:</strong> {latLadoSummary?.status === 'Available' ? '🟢 Disponível' : `🟡 ${latLadoSummary?.exclusiveCustomerName || 'Ocupada'}`}
           </div>
           <div
             className={`zone-pill ${letreiroSummary?.status === 'Reserved' || letreiroSummary?.status === 'Seated' ? 'occupied' : 'free'}`}
-            onClick={() => onSelectZone('Letreiro Arriegua')}
-            title="Clique para reservar o Letreiro Arriegua"
+            onClick={() => handleZoneClick('Letreiro Arriegua')}
+            title={letreiroSummary?.status === 'Available' ? 'Clique para reservar o Letreiro Arriegua' : 'Área já reservada (clique para ver detalhes)'}
           >
             <strong>⭐ Letreiro:</strong> {letreiroSummary?.status === 'Available' ? '🟢 Disponível' : `🟡 ${letreiroSummary?.exclusiveCustomerName || 'Ocupada'}`}
           </div>
@@ -232,12 +252,17 @@ export const RestaurantFloorPlan: React.FC<RestaurantFloorPlanProps> = ({
             {/* Letreiro Arriegua (Top Left) */}
             <div
               className={`zone-box zone-letreiro ${letreiroSummary?.status === 'Reserved' || letreiroSummary?.status === 'Seated' ? 'zone-booked' : ''}`}
-              onClick={() => onSelectZone('Letreiro Arriegua')}
+              onClick={() => handleZoneClick('Letreiro Arriegua')}
             >
               <div className="zone-header">
                 <div className="zone-title-badge arriegua-badge">
                   <Sparkles size={13} />
                   <span>LETREIRO ARRIEGUA</span>
+                  {(letreiroSummary?.status === 'Reserved' || letreiroSummary?.status === 'Seated') && (
+                    <span style={{ fontSize: '0.65rem', marginLeft: 'auto', background: 'rgba(217, 119, 6, 0.2)', color: '#b45309', padding: '2px 6px', borderRadius: '9999px' }}>
+                      🔒 Ocupado
+                    </span>
+                  )}
                 </div>
                 <span className="zone-subtitle">Área Nobre (Mesas 29 a 31) • Reserva Exclusiva</span>
               </div>
@@ -267,11 +292,16 @@ export const RestaurantFloorPlan: React.FC<RestaurantFloorPlanProps> = ({
             {/* L Frente (Top Right Corridor) */}
             <div
               className={`zone-box zone-l-frente ${latFrenteSummary?.status === 'Reserved' || latFrenteSummary?.status === 'Seated' ? 'zone-booked' : ''}`}
-              onClick={() => onSelectZone('L Frente')}
+              onClick={() => handleZoneClick('L Frente')}
             >
               <div className="zone-header">
                 <div className="zone-title-badge">
                   <span>L FRENTE</span>
+                  {(latFrenteSummary?.status === 'Reserved' || latFrenteSummary?.status === 'Seated') && (
+                    <span style={{ fontSize: '0.65rem', marginLeft: 'auto', background: 'rgba(217, 119, 6, 0.2)', color: '#b45309', padding: '2px 6px', borderRadius: '9999px' }}>
+                      🔒 Ocupado
+                    </span>
+                  )}
                 </div>
                 <span className="zone-subtitle">Área Externa Frontal (Mesas 26 a 28) • Reserva Exclusiva</span>
               </div>
@@ -341,7 +371,7 @@ export const RestaurantFloorPlan: React.FC<RestaurantFloorPlanProps> = ({
             {/* Center Main Room: SALÃO PRINCIPAL (Mesas 01 a 19 - Multiple concurrent reservations) */}
             <div
               className="zone-box zone-salao-main"
-              onClick={() => onSelectZone('Salão')}
+              onClick={() => handleZoneClick('Salão')}
             >
               <div className="salao-ambient-badge">
                 <div className="salao-title-tag">
@@ -373,7 +403,7 @@ export const RestaurantFloorPlan: React.FC<RestaurantFloorPlanProps> = ({
                         </span>
                         {table.status !== 'Available' && (
                           <span className="table-occupant-badge" title={table.reservedCustomerName || 'Ocupada'}>
-                            {table.reservedCustomerName?.split(' ')[0] || 'Ocupada'}
+                            🔒 {table.reservedCustomerName?.split(' ')[0] || 'Ocupada'}
                           </span>
                         )}
                       </div>
@@ -386,11 +416,16 @@ export const RestaurantFloorPlan: React.FC<RestaurantFloorPlanProps> = ({
             {/* Right Column: L LADO (Mesas 20 a 25) + Portão Lateral */}
             <div
               className={`zone-box zone-l-lado ${latLadoSummary?.status === 'Reserved' || latLadoSummary?.status === 'Seated' ? 'zone-booked' : ''}`}
-              onClick={() => onSelectZone('L Lado')}
+              onClick={() => handleZoneClick('L Lado')}
             >
               <div className="zone-header vertical-header">
                 <div className="zone-title-badge">
                   <span>L LADO</span>
+                  {(latLadoSummary?.status === 'Reserved' || latLadoSummary?.status === 'Seated') && (
+                    <span style={{ fontSize: '0.65rem', display: 'block', background: 'rgba(217, 119, 6, 0.2)', color: '#b45309', padding: '2px 6px', borderRadius: '9999px', marginTop: '2px' }}>
+                      🔒 Ocupado
+                    </span>
+                  )}
                 </div>
                 <span className="zone-subtitle">Deck Lateral (20 a 25) • Reserva Única</span>
               </div>
