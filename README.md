@@ -75,6 +75,12 @@ dotnet run
   - `GET /api/closings/current-preview` — Prévia do fechamento da competência atual
   - `POST /api/closings/execute` — Execução do fechamento e reset de saldo
   - `GET /api/dashboard/metrics` — KPIs consolidados do painel administrativo
+  - `GET /api/reservations` — Listagem de reservas por dia com filtros e busca
+  - `GET /api/reservations/summary` — Métricas e sumário diário de ocupação por zona
+  - `POST /api/reservations` — Cadastro e alocação de reserva com validação de zonas
+  - `PATCH /api/reservations/{id}/status` — Troca rápida de status (Confirmada, Ocupada, etc.)
+  - `GET /api/tables` — Listagem das 31 mesas oficiais do restaurante
+  - `GET /api/tables/availability` — Status de ocupação em tempo real para a planta baixa
 
 ### 2. Executando o Frontend (React + TypeScript + Vite)
 ```bash
@@ -109,14 +115,14 @@ docker compose up --build
 ```bash
 dotnet test
 ```
-*Executa testes unitários de Domínio, Casos de Uso, Serviços da Aplicação, Regra dos R$ 500,00 e Repositórios com InMemory provider.*
+*Executa testes unitários de Domínio, Casos de Uso, Serviços da Aplicação, Regra dos R$ 500,00, Reservas de Mesa e Repositórios com InMemory provider.*
 
 ### Frontend (Vitest)
 ```bash
 cd Vales.Frontend
 npm run test
 ```
-*Executa testes de validação de regras de negócio de cálculo de vales, descontos e limites.*
+*Executa testes de validação de regras de negócio de cálculo de vales, descontos, limites e alocação de reservas.*
 
 ---
 
@@ -128,6 +134,7 @@ npm run test
 - `[VOU-01]` — Módulo de Vales (Emissão, Itens, Descontos, Regra de Limite R$ 500,00, Histórico).
 - `[CLOSE-01]` — Módulo de Fechamento de Folha (Cálculo do período dia 5, Snapshot histórico, Reset de saldo para R$ 0,00).
 - `[MGMT-01]` — Painel Gerencial & Dashboard (KPIs de consumo, previsão de desconto em folha e funcionários ativos).
-- `[FRONT-01]` — Interface Web Moderna (React + TypeScript + Vite, Design System CSS, Login, Dashboard, Gestão de Vales com Medidor em Tempo Real).
-- `[TEST-01]` — Cobertura completa de testes automatizados unitários e de integração no Backend e Frontend.
+- `[RES-01]` — Módulo de Reservas de Mesas & Planta Baixa Interativa (Calendário diário, Mapa Top-Down fiel ao croqui com 31 mesas, Zonas exclusivas e múltiplas, Ação rápida WhatsApp).
+- `[FRONT-01]` — Interface Web Moderna (React + TypeScript + Vite, Design System CSS, Login, Dashboard, Gestão de Vales com Medidor em Tempo Real e Planta Baixa).
+- `[TEST-01]` — Cobertura completa de testes automatizados unitários e de integração no Backend (50 testes) e Frontend (7 testes).
 - `[DEVOPS-01]` — Dockerfiles multi-stage, Docker Compose e GitHub Actions CI Workflow.

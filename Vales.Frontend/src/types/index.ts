@@ -194,3 +194,125 @@ export interface ApiError {
   instance?: string;
   errors?: Record<string, string[]>;
 }
+
+// ─── Table Reservations ─────────────────────────────────────────────────────
+
+export type ReservationStatus = 'Pending' | 'Confirmed' | 'Seated' | 'Completed' | 'Cancelled' | 'NoShow';
+
+export interface RestaurantTable {
+  id: string;
+  tableNumber: number;
+  code: string;
+  label: string;
+  zone: string;
+  isExclusiveZone: boolean;
+  capacity: number;
+  positionX: number;
+  positionY: number;
+  shape: 'square' | 'round' | 'rectangle' | 'booth' | string;
+  isActive: boolean;
+}
+
+export interface TableReservation {
+  id: string;
+  customerName: string;
+  customerPhone: string;
+  reservationDate: string; // "yyyy-MM-dd"
+  reservationTime: string; // "HH:mm"
+  partySize: number;
+  zone: string;
+  restaurantTableId?: string | null;
+  tableNumber?: number | null;
+  tableCode?: string | null;
+  tableLabel?: string | null;
+  status: ReservationStatus | string;
+  specialRequests?: string | null;
+  createdByUserId?: string | null;
+  createdAt: string;
+  updatedAt?: string | null;
+}
+
+export interface CreateReservationRequest {
+  customerName: string;
+  customerPhone: string;
+  reservationDate: string;
+  reservationTime: string;
+  partySize: number;
+  zone: string;
+  restaurantTableId?: string | null;
+  specialRequests?: string | null;
+  status?: string;
+}
+
+export interface UpdateReservationRequest {
+  customerName: string;
+  customerPhone: string;
+  reservationDate: string;
+  reservationTime: string;
+  partySize: number;
+  zone: string;
+  restaurantTableId?: string | null;
+  specialRequests?: string | null;
+  status?: string;
+}
+
+export interface UpdateReservationStatusRequest {
+  status: string;
+  reason?: string;
+}
+
+export interface TableAvailability {
+  tableId: string;
+  tableNumber: number;
+  code: string;
+  label: string;
+  zone: string;
+  isExclusiveZone: boolean;
+  capacity: number;
+  positionX: number;
+  positionY: number;
+  shape: string;
+  isActive: boolean;
+  status: 'Available' | 'Reserved' | 'Seated' | 'Unavailable' | string;
+  activeReservationId?: string | null;
+  reservedCustomerName?: string | null;
+  reservedCustomerPhone?: string | null;
+  reservationTime?: string | null;
+  reservedPartySize?: number | null;
+  specialRequests?: string | null;
+}
+
+export interface ZoneAvailability {
+  zone: string;
+  isExclusiveZone: boolean;
+  status: 'Available' | 'Reserved' | 'Seated' | string;
+  totalTablesCount: number;
+  availableTablesCount: number;
+  reservedTablesCount: number;
+  exclusiveReservationId?: string | null;
+  exclusiveCustomerName?: string | null;
+  exclusiveCustomerPhone?: string | null;
+  exclusiveReservationTime?: string | null;
+  exclusivePartySize?: number | null;
+}
+
+export interface DayReservationsSummary {
+  date: string;
+  totalReservations: number;
+  confirmedCount: number;
+  seatedCount: number;
+  pendingCount: number;
+  completedCount: number;
+  cancelledCount: number;
+  totalGuestsExpected: number;
+  availableTablesCount: number;
+  zones: ZoneAvailability[];
+}
+
+export interface ReservationFilterParams {
+  date?: string;
+  status?: string;
+  zone?: string;
+  tableId?: string;
+  search?: string;
+}

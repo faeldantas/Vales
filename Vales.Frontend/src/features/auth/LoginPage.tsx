@@ -52,7 +52,7 @@ export const LoginPage: React.FC = () => {
     setIsLoading(true);
 
     try {
-      await login(username.trim(), password);
+      await login({ username: username.trim(), password });
       navigate('/');
     } catch (err: unknown) {
       setAttempts(prev => prev + 1);

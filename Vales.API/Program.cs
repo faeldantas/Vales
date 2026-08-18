@@ -111,6 +111,8 @@ try
     builder.Services.AddScoped<IUserRepository, UserRepository>();
     builder.Services.AddScoped<IVoucherRepository, VoucherRepository>();
     builder.Services.AddScoped<IClosingRepository, ClosingRepository>();
+    builder.Services.AddScoped<ITableRepository, TableRepository>();
+    builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
 
     // Application Services
     builder.Services.AddScoped<IEmployeeService, EmployeeService>();
@@ -118,6 +120,7 @@ try
     builder.Services.AddScoped<IVoucherService, VoucherService>();
     builder.Services.AddScoped<IClosingService, ClosingService>();
     builder.Services.AddScoped<IDashboardService, DashboardService>();
+    builder.Services.AddScoped<IReservationService, ReservationService>();
 
     // 5. CORS Configuration for Frontend (local dev + Docker)
     builder.Services.AddCors(options =>

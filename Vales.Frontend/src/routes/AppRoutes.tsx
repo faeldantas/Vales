@@ -5,6 +5,7 @@ import { DashboardPage } from '../features/dashboard/DashboardPage';
 import { EmployeesPage } from '../features/employees/EmployeesPage';
 import { VouchersPage } from '../features/vouchers/VouchersPage';
 import { ClosingPage } from '../features/closing/ClosingPage';
+import { ReservationsPage } from '../features/reservations/ReservationsPage';
 import { MainLayout } from '../layouts/MainLayout';
 import { ProtectedRoute } from './ProtectedRoute';
 
@@ -20,6 +21,7 @@ export const AppRoutes: React.FC = () => {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/vouchers" element={<VouchersPage />} />
+          <Route path="/reservations" element={<ReservationsPage />} />
 
           {/* Policy-Restricted Routes */}
           <Route element={<ProtectedRoute requiredPermission="employee.read" />}>

@@ -21,6 +21,8 @@ public class ValesDbContext : DbContext
     public DbSet<MonthlyClosing> MonthlyClosings => Set<MonthlyClosing>();
     public DbSet<MonthlyClosingItem> MonthlyClosingItems => Set<MonthlyClosingItem>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<RestaurantTable> RestaurantTables => Set<RestaurantTable>();
+    public DbSet<TableReservation> Reservations => Set<TableReservation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

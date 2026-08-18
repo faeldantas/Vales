@@ -15,6 +15,11 @@ public static class Permissions
     public const string DashboardRead = "dashboard.read";
     public const string UserManage = "user.manage";
 
+    public const string ReservationRead = "reservation.read";
+    public const string ReservationCreate = "reservation.create";
+    public const string ReservationUpdate = "reservation.update";
+    public const string ReservationDelete = "reservation.delete";
+
     public static readonly IReadOnlyList<string> All = new[]
     {
         EmployeeRead,
@@ -26,6 +31,10 @@ public static class Permissions
         VoucherCreate,
         VoucherClose,
         DashboardRead,
-        UserManage
+        UserManage,
+        ReservationRead,
+        ReservationCreate,
+        ReservationUpdate,
+        ReservationDelete
     };
 }

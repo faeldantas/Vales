@@ -22,4 +22,11 @@ public static class AuditActions
 
     // Fechamento
     public const string ClosingExecuted = "closing.executed";
+
+    // Reservas de Mesa
+    public const string ReservationCreated        = "reservation.created";
+    public const string ReservationUpdated        = "reservation.updated";
+    public const string ReservationStatusChanged  = "reservation.status_changed";
+    public const string ReservationCancelled      = "reservation.cancelled";
+    public const string ReservationConflict       = "reservation.conflict_attempted";
 }

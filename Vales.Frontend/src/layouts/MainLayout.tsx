@@ -63,6 +63,14 @@ export const MainLayout: React.FC = () => {
             <span>Lançamentos de Vale</span>
           </NavLink>
 
+          <NavLink
+            to="/reservations"
+            className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
+          >
+            <CalendarCheck size={18} />
+            <span>Reservas de Mesa</span>
+          </NavLink>
+
           {hasPermission('voucher.close') && (
             <NavLink
               to="/closing"
